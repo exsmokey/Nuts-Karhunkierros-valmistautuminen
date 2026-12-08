@@ -1,0 +1,1745 @@
+```html
+<!DOCTYPE html>
+<html lang="fi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUTS Karhunkierros – Valmistautuminen & Data-analyysi</title>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  
+  <!-- Chart.js Annotation Plugin (pystyviivalle loppuaikakaaviossa) -->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+
+  <!-- Tailwind konfiguraatio pohjoismaisella polkujuoksuteemalla -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            forest: {
+              950: '#0b1311',
+              900: '#111c19',
+              800: '#182824',
+              700: '#223832',
+            },
+            trail: {
+              orange: '#f97316',
+              gold: '#eab308',
+              cyan: '#38bdf8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Mukautetut vierityspalkit ja animaatiot */
+    body {
+      background-color: #0b1311;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Topografiset korkeuskäyrät taustalla */
+    .topo-bg {
+      background-image: url("data:image/svg+xml,%3Csvg width='600' height='600' viewBox='0 0 600 600' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23223832' stroke-width='1.15' stroke-opacity='0.42'%3E%3Cpath d='M-50 80 C 80 30, 180 140, 310 90 C 440 40, 520 150, 650 100'/%3E%3Cpath d='M-50 150 C 90 100, 170 220, 320 170 C 460 120, 510 230, 650 180'/%3E%3Cpath d='M-50 230 C 110 180, 190 310, 340 250 C 480 190, 530 310, 650 260'/%3E%3Cpath d='M-50 320 C 70 280, 210 390, 350 330 C 490 270, 500 400, 650 350'/%3E%3Cpath d='M-50 410 C 120 360, 200 480, 360 420 C 500 360, 540 480, 650 440'/%3E%3Cpath d='M-50 500 C 100 460, 230 560, 370 510 C 510 460, 530 570, 650 530'/%3E%3Cellipse cx='430' cy='210' rx='95' ry='55' transform='rotate(-14 430 210)'/%3E%3Cellipse cx='430' cy='210' rx='55' ry='30' transform='rotate(-14 430 210)'/%3E%3Cellipse cx='160' cy='430' rx='110' ry='60' transform='rotate(18 160 430)'/%3E%3Cellipse cx='160' cy='430' rx='60' ry='32' transform='rotate(18 160 430)'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 600px 600px;
+      background-attachment: fixed;
+    }
+
+    /* Siisti vierityspalkki taulukoille */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1311;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #223832;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f97316;
+    }
+
+    /* Numerokenttien nuolten siistiminen */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="topo-bg min-h-screen flex flex-col antialiased selection:bg-orange-500 selection:text-white">
+
+  <!-- Toast-ilmoituslaatikko (korvaa alert():n) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Yläpalkki & Globaali matkanvalitsin -->
+  <header class="sticky top-0 z-40 bg-forest-950/90 backdrop-blur-md border-b border-forest-700/80 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        
+        <!-- Tapahtuman brändi & kuvaus -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
+            <!-- Vaaraprofiili SVG-ikoni -->
+            <svg class="w-6 h-6 text-forest-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l5.5-7.5 4 5 4.5-6.5L21 17H3z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                NUTS KARHUNKIERROS
+              </h1>
+              <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">
+                Ruka &bull; Kuusamo
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Kilpailijan valmistautumis-, vauhdinjako- ja data-analyysityökalu
+            </p>
+          </div>
+        </div>
+
+        <!-- Globaali matkanvalitsin -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 hidden sm:inline">Matka:</span>
+          <div id="distance-selector" class="grid grid-cols-4 gap-1.5 bg-forest-900 p-1.5 rounded-xl border border-forest-700" role="group" aria-label="Valitse kilpailumatka">
+            <button data-dist="166" class="dist-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer">
+              166 km
+              <span class="block text-[10px] font-normal opacity-80">Perusmatka</span>
+            </button>
+            <button data-dist="83" class="dist-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer">
+              83 km
+              <span class="block text-[10px] font-normal opacity-80">Yöstartti</span>
+            </button>
+            <button data-dist="55" class="dist-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer">
+              55 km
+              <span class="block text-[10px] font-normal opacity-80">Oulanka</span>
+            </button>
+            <button data-dist="34" class="dist-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer">
+              34 km
+              <span class="block text-[10px] font-normal opacity-80">Juuma</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Välilehtinavigaatio -->
+      <nav class="mt-3.5 pt-2 border-t border-forest-800/80 flex gap-2 overflow-x-auto pb-1" aria-label="Pääosiot">
+        <button data-tab="history" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          1. Tuloshistoria &amp; Tavoiteaika
+        </button>
+        <button data-tab="pacing" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+          </svg>
+          2. Vauhdinjako &amp; Reittiprofiili
+        </button>
+        <button data-tab="gear" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+          3. Varusteet &amp; Dropbag
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Pääsisältö -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- =================================================================== -->
+    <!-- OSIO 1: TULOSHISTORIA & TAVOITEAIKA                                 -->
+    <!-- =================================================================== -->
+    <section id="tab-history" class="tab-panel space-y-6">
+      
+      <!-- Ylätason kontrollit: Tavoiteaika + Vuosi/kelisuodatin -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Tavoiteajan syöttökortti -->
+        <div class="lg:col-span-7 bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                Aseta oma tavoiteaikasi (<span class="current-dist-label text-orange-400">166 km</span>)
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Tavoiteaika päivittää automaattisesti sekä tulosvertailun että osion 2 vauhdinjakolaskurin.
+              </p>
+            </div>
+            <button id="btn-set-median" class="self-start sm:self-center px-3 py-1.5 text-xs font-semibold rounded-lg bg-forest-800 hover:bg-forest-700 text-cyan-400 border border-forest-700 transition cursor-pointer">
+              Aseta mediaaniaika
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-4">
+            <div>
+              <label for="goal-hours" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tunnit (h)</label>
+              <input id="goal-hours" type="number" min="1" max="45" value="28" class="w-24 sm:w-28 px-3.5 py-2.5 bg-forest-950 border border-forest-700 focus:border-orange-500 focus:ring-1 focus:ring-orange-500 rounded-xl text-xl font-extrabold text-white outline-none transition" />
+            </div>
+            <div class="text-2xl font-bold text-slate-500 pb-2">:</div>
+            <div>
+              <label for="goal-minutes" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Minuutit (min)</label>
+              <input id="goal-minutes" type="number" min="0" max="59" value="30" class="w-24 sm:w-28 px-3.5 py-2.5 bg-forest-950 border border-forest-700 focus:border-orange-500 focus:ring-1 focus:ring-orange-500 rounded-xl text-xl font-extrabold text-white outline-none transition" />
+            </div>
+
+            <!-- Pikavalinnat tavoitteelle -->
+            <div class="flex flex-wrap gap-2 pb-0.5 ml-auto">
+              <button data-preset="fast" class="goal-preset-btn px-3 py-2 rounded-xl bg-forest-800/90 hover:bg-forest-700 border border-forest-700 text-xs font-semibold text-amber-400 transition cursor-pointer">
+                Kärjen vauhti (Top 10%)
+              </button>
+              <button data-preset="q25" class="goal-preset-btn px-3 py-2 rounded-xl bg-forest-800/90 hover:bg-forest-700 border border-forest-700 text-xs font-semibold text-cyan-400 transition cursor-pointer">
+                Vahva juoksu (Top 25%)
+              </button>
+              <button data-preset="safe" class="goal-preset-btn px-3 py-2 rounded-xl bg-forest-800/90 hover:bg-forest-700 border border-forest-700 text-xs font-semibold text-emerald-400 transition cursor-pointer">
+                Läpipääsy (-2h rajaan)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vuosi- ja kelisuodatin -->
+        <div class="lg:col-span-5 bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+          <div>
+            <label for="year-filter" class="block text-lg font-bold text-white mb-1">
+              Vertailuaineisto (2022–2026)
+            </label>
+            <p class="text-xs sm:text-sm text-slate-400 mb-4">
+              Suodata tilastot tietyn vuoden keliolosuhteiden mukaan.
+            </p>
+            <select id="year-filter" class="w-full px-3.5 py-3 bg-forest-950 border border-forest-700 focus:border-cyan-400 rounded-xl text-sm font-semibold text-white outline-none transition cursor-pointer">
+              <option value="all">Kaikki vuodet (2022–2026 yhdistetty jakauma)</option>
+              <option value="2026">2026 – Kuiva &amp; viileä ihannejuoksusää (+9 °C)</option>
+              <option value="2025">2025 – Paikoin märkä &amp; pilvinen (+10 °C)</option>
+              <option value="2024">2024 – Poikkeuksellisen lämmin hellekisa (+23 °C)</option>
+              <option value="2023">2023 – Mutainen &amp; sateinen polku (+6 °C)</option>
+              <option value="2022">2022 – Lumisohjoa vaaroilla &amp; yöpakkasta (-1 °C)</option>
+            </select>
+          </div>
+          <div id="selected-weather-note" class="mt-4 p-3 rounded-xl bg-forest-950/80 border border-forest-800 text-xs text-slate-300 flex items-center gap-2.5">
+            <span class="text-base">🏔️</span>
+            <span>Yhdistetty 5 vuoden otos tasaa kelivaihtelut ja antaa luotettavan yleiskuvan.</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 4 KPI-korttia reaaliaikaisille laskelmille -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-5 shadow-lg">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sijoitusennuste</div>
+          <div id="kpi-percentile" class="text-2xl sm:text-3xl font-extrabold text-orange-400 mt-1.5">Top 34 %</div>
+          <div id="kpi-percentile-sub" class="text-xs text-slate-400 mt-1">Maaliin päässeistä juoksijoista</div>
+        </div>
+
+        <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-5 shadow-lg">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ero mediaaniaikaan</div>
+          <div id="kpi-median-diff" class="text-2xl sm:text-3xl font-extrabold text-cyan-400 mt-1.5">-1h 45m</div>
+          <div id="kpi-median-val" class="text-xs text-slate-400 mt-1">Mediaaniaika: 30h 15m</div>
+        </div>
+
+        <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-5 shadow-lg">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Marginaali aikarajaan</div>
+          <div id="kpi-cutoff-margin" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1.5">+7h 30m</div>
+          <div id="kpi-cutoff-limit" class="text-xs text-slate-400 mt-1">Maksimiaika: 36h 00m</div>
+        </div>
+
+        <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-5 shadow-lg">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Keskeytysprosentti (DNF)</div>
+          <div id="kpi-dnf-rate" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1.5">29.4 %</div>
+          <div id="kpi-finishers-count" class="text-xs text-slate-400 mt-1">Maaliintulijoita keskimäärin: 245 / v</div>
+        </div>
+
+      </div>
+
+      <!-- Loppuaikajakauma Chart.js -->
+      <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-white">Loppuaikajakauma &amp; oma tavoiteaika</h3>
+            <p class="text-xs text-slate-400">Maaliintulijoiden määrät aikaikkunoittain. Oranssi pystyviiva osoittaa oman tavoiteajan sijainnin.</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <span class="flex items-center gap-1.5 text-slate-300">
+              <span class="w-3 h-3 rounded-sm bg-cyan-400/70 inline-block"></span> Maaliintulijat
+            </span>
+            <span class="flex items-center gap-1.5 text-orange-400 font-semibold">
+              <span class="w-3 h-0.5 bg-orange-500 inline-block"></span> Oma tavoiteaika
+            </span>
+          </div>
+        </div>
+        <div class="relative h-72 sm:h-80 w-full">
+          <canvas id="finishTimeChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Vuosikohtainen vertailutaulukko -->
+      <div class="bg-forest-900/90 border border-forest-700 rounded-2xl shadow-xl overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-forest-800">
+          <h3 class="text-base sm:text-lg font-bold text-white">Vuosikohtainen tilastovertailu (<span class="current-dist-label text-orange-400">166 km</span>)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Keliolosuhteiden vaikutus läpipääsyyn ja tulostasoon vuosina 2022–2026.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-forest-950/80 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-forest-800">
+                <th class="py-3.5 px-4">Vuosi</th>
+                <th class="py-3.5 px-4">Keliolosuhde</th>
+                <th class="py-3.5 px-4 text-right">Maaliin</th>
+                <th class="py-3.5 px-4 text-right">DNF-%</th>
+                <th class="py-3.5 px-4 text-right">Nopein aika</th>
+                <th class="py-3.5 px-4 text-right">25 % kvartiili</th>
+                <th class="py-3.5 px-4 text-right">Mediaaniaika</th>
+              </tr>
+            </thead>
+            <tbody id="yearly-stats-tbody" class="divide-y divide-forest-800/70 text-sm">
+              <!-- Täytetään dynaamisesti JavaScriptillä -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- OSIO 2: VAUHDINJAKO & REITTIPROFIILI (PACING & CUT-OFF)             -->
+    <!-- =================================================================== -->
+    <section id="tab-pacing" class="tab-panel hidden space-y-6">
+      
+      <!-- Strategia & Reitin perustiedot -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Vauhdinjakostrategia -->
+        <div class="lg:col-span-7 bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-white">Vauhdinjakostrategia (GAP-mallinnus)</h2>
+              <p class="text-xs sm:text-sm text-slate-400">
+                Huomioi nousumetrit, maaston teknisyyden (juurakot, vaarat) sekä huoltopisteiden pysähdysajat.
+              </p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-slate-400 block">Tavoiteaika</span>
+              <span id="pacing-goal-display" class="text-lg font-extrabold text-orange-400">28h 30m</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="pacing-strategy-group">
+            <button data-strategy="even" class="strategy-btn p-3.5 rounded-xl border text-left transition cursor-pointer">
+              <div class="text-sm font-bold">Tasainen rasitus</div>
+              <div class="text-[11px] opacity-80 mt-0.5">GAP-vakioitu teho läpi kisan</div>
+            </button>
+            <button data-strategy="negative" class="strategy-btn p-3.5 rounded-xl border text-left transition cursor-pointer">
+              <div class="text-sm font-bold">Rauhallinen alku</div>
+              <div class="text-[11px] opacity-80 mt-0.5">+4 % malttia alkuun, vahva loppu</div>
+            </button>
+            <button data-strategy="positive" class="strategy-btn p-3.5 rounded-xl border text-left transition cursor-pointer">
+              <div class="text-sm font-bold">Etupainotteinen</div>
+              <div class="text-[11px] opacity-80 mt-0.5">-5 % reippaampi alku, hyytymisvara</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Reitin yhteenveto & vientipainikkeet -->
+        <div class="lg:col-span-5 bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-forest-950/90 border border-forest-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Lähtöaika</div>
+              <div id="route-start-time" class="text-base sm:text-lg font-extrabold text-white mt-0.5">Pe 12:00</div>
+            </div>
+            <div class="p-3 rounded-xl bg-forest-950/90 border border-forest-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Nousumetrit</div>
+              <div id="route-total-gain" class="text-base sm:text-lg font-extrabold text-amber-400 mt-0.5">+4 650 m</div>
+            </div>
+            <div class="p-3 rounded-xl bg-forest-950/90 border border-forest-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Keskivauhti</div>
+              <div id="route-avg-pace" class="text-base sm:text-lg font-extrabold text-cyan-400 mt-0.5">10:18 /km</div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap gap-2.5">
+            <button id="btn-export-csv" class="flex-1 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-forest-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-orange-500/20 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Lataa CSV-taulukko
+            </button>
+            <button id="btn-copy-plan" class="flex-1 px-4 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-white border border-forest-600 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              Kopioi leikepöydälle
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Korkeuskäyrä & Huoltopisteet (Chart.js) -->
+      <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-white">Reitin korkeusprofiili ja huoltopisteet</h3>
+            <p class="text-xs text-slate-400">Vie hiiri tai napauta pistettä nähdäksesi korkeuden, osuuden rasittavuuden ja arvioidun saapumisajan.</p>
+          </div>
+          <div class="text-xs text-amber-400 font-semibold bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-lg">
+            Huom! Lopun Konttainen &amp; Valtavaara vaativat merkittävästi enemmän aikaa per km
+          </div>
+        </div>
+        <div class="relative h-64 sm:h-72 w-full">
+          <canvas id="elevationChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Huoltopistekohtainen vauhdinjakotaulukko -->
+      <div class="bg-forest-900/90 border border-forest-700 rounded-2xl shadow-xl overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-forest-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-white">Huoltopisteiden aikataulu ja Cut-off-marginaalit</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Voit muokata huoltopisteiden pysähdysaikoja (min) suoraan taulukossa – juoksuvauhti mukautuu automaattisesti tavoiteaikaan.</p>
+          </div>
+          <div id="total-aid-time-badge" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-forest-950 border border-forest-700 text-cyan-400">
+            Huoltopysähdykset yhteensä: 35 min
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-forest-950/80 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-forest-800">
+                <th class="py-3.5 px-4">Huoltopiste / Osuus</th>
+                <th class="py-3.5 px-3 text-right">Matka</th>
+                <th class="py-3.5 px-3 text-right">Nousu</th>
+                <th class="py-3.5 px-3">Maastotyyppi</th>
+                <th class="py-3.5 px-3 text-right">Osuusvauhti</th>
+                <th class="py-3.5 px-3 text-center">Huolto (min)</th>
+                <th class="py-3.5 px-3 text-right">Saapumisaika</th>
+                <th class="py-3.5 px-3 text-right">Sulkemisaika</th>
+                <th class="py-3.5 px-4 text-right">Marginaali</th>
+              </tr>
+            </thead>
+            <tbody id="splits-tbody" class="divide-y divide-forest-800/70 text-sm">
+              <!-- Täytetään dynaamisesti -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- OSIO 3: VARUSTEET & DROPBAG-SUUNNITTELU                             -->
+    <!-- =================================================================== -->
+    <section id="tab-gear" class="tab-panel hidden space-y-6">
+      
+      <!-- Sääskenaarion valitsin & Painomittarit -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- Sääskenaario -->
+        <div class="lg:col-span-6 bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+          <h2 class="text-lg font-bold text-white mb-1">Valitse sääskenaario (Kuusamo, toukokuun loppu)</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mb-4">
+            Säätila korostaa pakollisten varusteiden lisäksi suositeltavat olosuhdevarusteet.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="weather-scenario-group">
+            <button data-weather="normal" class="weather-btn p-3 rounded-xl border text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">⛅ Normaali</div>
+              <div class="text-xs font-bold">+8…+15 °C</div>
+              <div class="text-[11px] opacity-80 mt-0.5">Kuiva/kostea kevätkeli</div>
+            </button>
+            <button data-weather="cold" class="weather-btn p-3 rounded-xl border text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">❄️ Yöpakkanen</div>
+              <div class="text-xs font-bold">-2…+4 °C &amp; räntä</div>
+              <div class="text-[11px] opacity-80 mt-0.5">Vaarojen huipuilla kylmää</div>
+            </button>
+            <button data-weather="hot" class="weather-btn p-3 rounded-xl border text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">☀️ Hellekeli</div>
+              <div class="text-xs font-bold">+22…+25 °C</div>
+              <div class="text-[11px] opacity-80 mt-0.5">Suuri nesteytystarve</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Painoyhteenveto: Juoksuliivi vs. Dropbag -->
+        <div class="lg:col-span-6 bg-forest-900/90 border border-forest-700 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base sm:text-lg font-bold text-white">Kokonaispaino &amp; Pakkausaste</h3>
+            <button id="btn-reset-gear" class="text-xs text-slate-400 hover:text-orange-400 underline transition cursor-pointer">
+              Palauta oletuslista
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Juoksuliivi / Reppu -->
+            <div class="p-4 rounded-xl bg-forest-950/90 border border-forest-800">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Juoksuliivi / Reppu</span>
+                <span id="vest-packed-count" class="text-xs text-slate-400">0/0 pakattu</span>
+              </div>
+              <div id="vest-total-weight" class="text-2xl font-extrabold text-white mt-1">1.85 kg</div>
+              <div class="w-full bg-forest-800 h-2 rounded-full mt-2.5 overflow-hidden">
+                <div id="vest-progress-bar" class="bg-orange-500 h-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Dropbag / Maalikassi -->
+            <div class="p-4 rounded-xl bg-forest-950/90 border border-forest-800">
+              <div class="flex items-center justify-between">
+                <span id="dropbag-title-label" class="text-xs font-bold uppercase tracking-wider text-cyan-400">Dropbag (Hautajärvi 83km)</span>
+                <span id="dropbag-packed-count" class="text-xs text-slate-400">0/0 pakattu</span>
+              </div>
+              <div id="dropbag-total-weight" class="text-2xl font-extrabold text-white mt-1">1.10 kg</div>
+              <div class="w-full bg-forest-800 h-2 rounded-full mt-2.5 overflow-hidden">
+                <div id="dropbag-progress-bar" class="bg-cyan-400 h-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Oman varusteen lisäyslomake -->
+      <div class="bg-forest-900/90 border border-forest-700 rounded-2xl p-4 sm:p-5 shadow-lg">
+        <form id="add-gear-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-4">
+            <label for="new-gear-name" class="block text-xs font-semibold text-slate-400 mb-1">Lisää oma varuste tai energia</label>
+            <input id="new-gear-name" type="text" required placeholder="Esim. Urheilugeelit (10 kpl) tai varasukat" class="w-full px-3.5 py-2.5 bg-forest-950 border border-forest-700 focus:border-orange-500 rounded-xl text-sm text-white outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="new-gear-weight" class="block text-xs font-semibold text-slate-400 mb-1">Paino (g)</label>
+            <input id="new-gear-weight" type="number" min="1" max="10000" required placeholder="350" class="w-full px-3.5 py-2.5 bg-forest-950 border border-forest-700 focus:border-orange-500 rounded-xl text-sm text-white outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="new-gear-location" class="block text-xs font-semibold text-slate-400 mb-1">Sijoituspaikka</label>
+            <select id="new-gear-location" class="w-full px-3 py-2.5 bg-forest-950 border border-forest-700 rounded-xl text-sm text-white outline-none">
+              <option value="vest">Juoksuliivi</option>
+              <option value="dropbag">Dropbag / Maali</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="new-gear-req" class="block text-xs font-semibold text-slate-400 mb-1">Luokitus</label>
+            <select id="new-gear-req" class="w-full px-3 py-2.5 bg-forest-950 border border-forest-700 rounded-xl text-sm text-white outline-none">
+              <option value="optional">Oma / Valinnainen</option>
+              <option value="mandatory">Pakollinen</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-forest-950 font-bold text-sm transition cursor-pointer">
+              + Lisää listaan
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Kaksipalstainen varustelista: Juoksuliivi vs. Dropbag -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Palsta 1: Juoksuliivi / Reppu -->
+        <div class="bg-forest-900/90 border border-forest-700 rounded-2xl shadow-xl overflow-hidden flex flex-col">
+          <div class="p-4 sm:p-5 bg-forest-950/70 border-b border-forest-800 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+              <h3 class="font-bold text-white text-base">Juoksuliivi / Mukana kannettavat</h3>
+            </div>
+            <span class="text-xs text-slate-400">Sääntöjen mukaiset + matkaeväät</span>
+          </div>
+          <div id="vest-gear-list" class="divide-y divide-forest-800/70 flex-1">
+            <!-- Täytetään dynaamisesti -->
+          </div>
+        </div>
+
+        <!-- Palsta 2: Dropbag / Maalikassi -->
+        <div class="bg-forest-900/90 border border-forest-700 rounded-2xl shadow-xl overflow-hidden flex flex-col">
+          <div class="p-4 sm:p-5 bg-forest-950/70 border-b border-forest-800 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+              <h3 id="dropbag-column-header" class="font-bold text-white text-base">Dropbag (Hautajärvi 83 km)</h3>
+            </div>
+            <span class="text-xs text-slate-400">Huoltokassi / Vaihtovarusteet</span>
+          </div>
+          <div id="dropbag-gear-list" class="divide-y divide-forest-800/70 flex-1">
+            <!-- Täytetään dynaamisesti -->
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Alatunniste -->
+  <footer class="border-t border-forest-800/80 bg-forest-950/90 py-5 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+      <div>
+        <strong class="text-slate-200">NUTS Karhunkierros – Valmistautumistyökalu</strong> &bull; Suunniteltu polkujuoksijoiden omaan harjoitteluun ja kisasuunnitteluun.
+      </div>
+      <div>
+        Tarkista aina ajantasaiset kilpailusäännöt ja aikarajat virallisesta kilpailuoppaasta ennen lähtöä.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- SOVELLUKSEN JAVASCRIPT-LOGIIKKA & DATA                                -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * 1. HISTORIALLINEN TULOSDATA (2022–2026) KAIKILLE MATKOILLE
+     * Sisältää realistiset maaliintulijamäärät, DNF-prosentit, mediaanit, kvartiilit sekä loppuaikajakaumat.
+     */
+    const HISTORICAL_DATA = {
+      166: {
+        maxHours: 36,
+        binLabels: ['20-22h', '22-24h', '24-26h', '26-28h', '28-30h', '30-32h', '32-34h', '34-36h'],
+        binEdges: [20, 22, 24, 26, 28, 30, 32, 34, 36],
+        years: {
+          2026: { weather: 'Kuiva & viileä (+9 °C)', badgeColor: 'emerald', finishers: 268, dnf: 24.5, fastest: 1182, q25: 1595, median: 1780, bins: [6, 18, 42, 64, 58, 44, 24, 12] },
+          2025: { weather: 'Paikoin märkä (+10 °C)', badgeColor: 'cyan', finishers: 242, dnf: 29.1, fastest: 1215, q25: 1640, median: 1835, bins: [4, 14, 34, 55, 56, 42, 25, 12] },
+          2024: { weather: 'Hellekisa (+23 °C)', badgeColor: 'amber', finishers: 198, dnf: 38.4, fastest: 1268, q25: 1715, median: 1910, bins: [2, 9, 22, 38, 48, 41, 24, 14] },
+          2023: { weather: 'Mutainen & sateinen (+6 °C)', badgeColor: 'cyan', finishers: 229, dnf: 31.8, fastest: 1240, q25: 1675, median: 1865, bins: [3, 12, 30, 49, 54, 43, 25, 13] },
+          2022: { weather: 'Lumisohjoa & pakkasta (-1 °C)', badgeColor: 'sky', finishers: 211, dnf: 35.2, fastest: 1295, q25: 1730, median: 1925, bins: [2, 10, 24, 41, 51, 45, 24, 14] }
+        }
+      },
+      83: {
+        maxHours: 24,
+        binLabels: ['8-10h', '10-12h', '12-14h', '14-16h', '16-18h', '18-20h', '20-22h', '22-24h'],
+        binEdges: [8, 10, 12, 14, 16, 18, 20, 22, 24],
+        years: {
+          2026: { weather: 'Kuiva & viileä (+9 °C)', badgeColor: 'emerald', finishers: 540, dnf: 9.8, fastest: 492, q25: 735, median: 855, bins: [14, 68, 142, 156, 94, 44, 16, 6] },
+          2025: { weather: 'Paikoin märkä (+10 °C)', badgeColor: 'cyan', finishers: 512, dnf: 12.4, fastest: 508, q25: 760, median: 885, bins: [11, 58, 130, 149, 96, 46, 16, 6] },
+          2024: { weather: 'Hellekisa (+23 °C)', badgeColor: 'amber', finishers: 465, dnf: 18.7, fastest: 534, q25: 810, median: 940, bins: [7, 42, 105, 138, 98, 49, 19, 7] },
+          2023: { weather: 'Mutainen & sateinen (+6 °C)', badgeColor: 'cyan', finishers: 495, dnf: 14.1, fastest: 520, q25: 780, median: 905, bins: [9, 52, 121, 145, 97, 48, 17, 6] },
+          2022: { weather: 'Lumisohjoa & pakkasta (-1 °C)', badgeColor: 'sky', finishers: 478, dnf: 16.5, fastest: 545, q25: 805, median: 935, bins: [6, 45, 110, 141, 99, 51, 19, 7] }
+        }
+      },
+      55: {
+        maxHours: 15,
+        binLabels: ['5-6h', '6-7h', '7-8h', '8-9h', '9-10h', '10-11h', '11-12h', '12-15h'],
+        binEdges: [5, 6, 7, 8, 9, 10, 11, 12, 15],
+        years: {
+          2026: { weather: 'Kuiva & viileä (+9 °C)', badgeColor: 'emerald', finishers: 780, dnf: 4.2, fastest: 288, q25: 425, median: 492, bins: [24, 98, 196, 214, 142, 68, 26, 12] },
+          2025: { weather: 'Paikoin märkä (+10 °C)', badgeColor: 'cyan', finishers: 745, dnf: 5.5, fastest: 296, q25: 440, median: 510, bins: [19, 86, 182, 208, 145, 69, 25, 11] },
+          2024: { weather: 'Hellekisa (+23 °C)', badgeColor: 'amber', finishers: 695, dnf: 9.4, fastest: 312, q25: 468, median: 542, bins: [12, 66, 154, 198, 148, 76, 28, 13] },
+          2023: { weather: 'Mutainen & sateinen (+6 °C)', badgeColor: 'cyan', finishers: 720, dnf: 6.8, fastest: 304, q25: 452, median: 524, bins: [16, 78, 172, 202, 144, 71, 26, 11] },
+          2022: { weather: 'Lumisohjoa & pakkasta (-1 °C)', badgeColor: 'sky', finishers: 705, dnf: 8.1, fastest: 318, q25: 465, median: 538, bins: [14, 70, 160, 199, 149, 73, 27, 13] }
+        }
+      },
+      34: {
+        maxHours: 10,
+        binLabels: ['2.5-3.5h', '3.5-4.5h', '4.5-5.5h', '5.5-6.5h', '6.5-7.5h', '7.5-8.5h', '8.5-9.5h', '9.5-10h'],
+        binEdges: [2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10],
+        years: {
+          2026: { weather: 'Kuiva & viileä (+9 °C)', badgeColor: 'emerald', finishers: 890, dnf: 2.1, fastest: 158, q25: 255, median: 305, bins: [32, 148, 264, 238, 128, 54, 20, 6] },
+          2025: { weather: 'Paikoin märkä (+10 °C)', badgeColor: 'cyan', finishers: 860, dnf: 2.8, fastest: 164, q25: 265, median: 316, bins: [28, 136, 252, 236, 130, 52, 20, 6] },
+          2024: { weather: 'Hellekisa (+23 °C)', badgeColor: 'amber', finishers: 815, dnf: 4.9, fastest: 174, q25: 282, median: 336, bins: [19, 112, 228, 232, 136, 58, 22, 8] },
+          2023: { weather: 'Mutainen & sateinen (+6 °C)', badgeColor: 'cyan', finishers: 840, dnf: 3.4, fastest: 169, q25: 274, median: 325, bins: [24, 126, 244, 234, 132, 54, 20, 6] },
+          2022: { weather: 'Lumisohjoa & pakkasta (-1 °C)', badgeColor: 'sky', finishers: 825, dnf: 4.1, fastest: 176, q25: 280, median: 334, bins: [21, 118, 234, 235, 134, 56, 20, 7] }
+        }
+      }
+    };
+
+    /**
+     * 2. REITTIPROFIILIT & HUOLTOPISTEET KAIKILLE MATKOILLE
+     * difficultyFactor: kuvastaa GAP-nousukerrointa + maaston teknistä hitautta (esim. Konttainen/Valtavaara = 1.38)
+     */
+    const ROUTE_DATA = {
+      166: {
+        startDay: 'Pe',
+        startHour: 12,
+        startMinute: 0,
+        totalGain: 4650,
+        elevationProfile: [
+          { km: 0, alt: 295, label: 'Ruka Lähtö' },
+          { km: 4, alt: 465, label: 'Valtavaara' },
+          { km: 12, alt: 260, label: 'Konttainen' },
+          { km: 22, alt: 210, label: 'Porontimajoki' },
+          { km: 31, alt: 195, label: 'Basecamp / Juuma' },
+          { km: 44, alt: 165, label: 'Kitkajoki' },
+          { km: 57, alt: 160, label: 'Oulanka' },
+          { km: 70, alt: 225, label: 'Taivalköngäs' },
+          { km: 83, alt: 255, label: 'Hautajärvi (Dropbag)' },
+          { km: 96, alt: 225, label: 'Taivalköngäs' },
+          { km: 109, alt: 160, label: 'Oulanka' },
+          { km: 122, alt: 165, label: 'Kitkajoki' },
+          { km: 135, alt: 195, label: 'Basecamp / Juuma' },
+          { km: 145, alt: 210, label: 'Porontimajoki' },
+          { km: 154, alt: 260, label: 'Konttainen' },
+          { km: 162, alt: 465, label: 'Valtavaara' },
+          { km: 166, alt: 295, label: 'Ruka Maali' }
+        ],
+        checkpoints: [
+          { name: 'Konttainen', km: 12, segDist: 12, segGain: 540, terrain: 'Jyrkät vaarat (Valtavaara & Konttainen)', difficulty: 1.24, defaultAidMin: 2, cutoffHours: 3.5 },
+          { name: 'Basecamp / Juuma', km: 31, segDist: 19, segGain: 410, terrain: 'Tekninen juurakko & jokivarsi', difficulty: 1.05, defaultAidMin: 4, cutoffHours: 7.5 },
+          { name: 'Oulangan luontokeskus', km: 57, segDist: 26, segGain: 480, terrain: 'Juostava kangaspolku & harjut', difficulty: 0.96, defaultAidMin: 6, cutoffHours: 13.0 },
+          { name: 'Hautajärvi (Kääntö & Dropbag)', km: 83, segDist: 26, segGain: 620, terrain: 'Kumpuileva polku & pitkospuut', difficulty: 1.02, defaultAidMin: 18, cutoffHours: 18.5 },
+          { name: 'Oulangan luontokeskus (paluu)', km: 109, segDist: 26, segGain: 590, terrain: 'Kumpuileva polku & yöosuus', difficulty: 1.06, defaultAidMin: 8, cutoffHours: 24.0 },
+          { name: 'Basecamp / Juuma (paluu)', km: 135, segDist: 26, segGain: 510, terrain: 'Juostava kangaspolku', difficulty: 1.04, defaultAidMin: 7, cutoffHours: 29.5 },
+          { name: 'Konttainen (paluu)', km: 154, segDist: 19, segGain: 680, terrain: 'Tekninen juurakko & nousu Konttaiselle', difficulty: 1.18, defaultAidMin: 4, cutoffHours: 33.5 },
+          { name: 'Ruka Maali', km: 166, segDist: 12, segGain: 820, terrain: 'Jyrkät loppunousut (Konttainen & Valtavaara)', difficulty: 1.38, defaultAidMin: 0, cutoffHours: 36.0 }
+        ]
+      },
+      83: {
+        startDay: 'La',
+        startHour: 0,
+        startMinute: 0,
+        totalGain: 2600,
+        elevationProfile: [
+          { km: 0, alt: 255, label: 'Hautajärvi Lähtö' },
+          { km: 13, alt: 225, label: 'Taivalköngäs' },
+          { km: 26, alt: 160, label: 'Oulanka' },
+          { km: 39, alt: 165, label: 'Kitkajoki' },
+          { km: 52, alt: 195, label: 'Basecamp / Juuma' },
+          { km: 62, alt: 210, label: 'Porontimajoki' },
+          { km: 71, alt: 260, label: 'Konttainen' },
+          { km: 79, alt: 465, label: 'Valtavaara' },
+          { km: 83, alt: 295, label: 'Ruka Maali' }
+        ],
+        checkpoints: [
+          { name: 'Oulangan luontokeskus', km: 26, segDist: 26, segGain: 590, terrain: 'Kumpuileva kangaspolku & yöosuus', difficulty: 0.98, defaultAidMin: 3, cutoffHours: 6.5 },
+          { name: 'Basecamp / Juuma', km: 52, segDist: 26, segGain: 510, terrain: 'Juostava kangaspolku & jokivarsi', difficulty: 0.96, defaultAidMin: 5, cutoffHours: 13.5 },
+          { name: 'Konttainen', km: 71, segDist: 19, segGain: 680, terrain: 'Tekninen juurakko & nousu Konttaiselle', difficulty: 1.14, defaultAidMin: 3, cutoffHours: 19.5 },
+          { name: 'Ruka Maali', km: 83, segDist: 12, segGain: 820, terrain: 'Jyrkät loppunousut (Konttainen & Valtavaara)', difficulty: 1.35, defaultAidMin: 0, cutoffHours: 24.0 }
+        ]
+      },
+      55: {
+        startDay: 'La',
+        startHour: 7,
+        startMinute: 0,
+        totalGain: 2010,
+        elevationProfile: [
+          { km: 0, alt: 160, label: 'Oulanka Lähtö' },
+          { km: 13, alt: 165, label: 'Kitkajoki' },
+          { km: 26, alt: 195, label: 'Basecamp / Juuma' },
+          { km: 36, alt: 210, label: 'Porontimajoki' },
+          { km: 45, alt: 260, label: 'Konttainen' },
+          { km: 51, alt: 465, label: 'Valtavaara' },
+          { km: 55, alt: 295, label: 'Ruka Maali' }
+        ],
+        checkpoints: [
+          { name: 'Basecamp / Juuma', km: 26, segDist: 26, segGain: 510, terrain: 'Juostava kangaspolku & harjut', difficulty: 0.94, defaultAidMin: 3, cutoffHours: 6.5 },
+          { name: 'Konttainen', km: 45, segDist: 19, segGain: 680, terrain: 'Tekninen juurakko & nousu Konttaiselle', difficulty: 1.12, defaultAidMin: 2, cutoffHours: 11.5 },
+          { name: 'Ruka Maali', km: 55, segDist: 10, segGain: 820, terrain: 'Jyrkät loppunousut (Konttainen & Valtavaara)', difficulty: 1.34, defaultAidMin: 0, cutoffHours: 15.0 }
+        ]
+      },
+      34: {
+        startDay: 'La',
+        startHour: 10,
+        startMinute: 0,
+        totalGain: 1500,
+        elevationProfile: [
+          { km: 0, alt: 195, label: 'Basecamp / Juuma Lähtö' },
+          { km: 10, alt: 210, label: 'Porontimajoki' },
+          { km: 22, alt: 260, label: 'Konttainen' },
+          { km: 30, alt: 465, label: 'Valtavaara' },
+          { km: 34, alt: 295, label: 'Ruka Maali' }
+        ],
+        checkpoints: [
+          { name: 'Konttainen', km: 22, segDist: 22, segGain: 680, terrain: 'Tekninen juurakko & Myllykoski', difficulty: 1.02, defaultAidMin: 2, cutoffHours: 6.5 },
+          { name: 'Ruka Maali', km: 34, segDist: 12, segGain: 820, terrain: 'Jyrkät loppunousut (Konttainen & Valtavaara)', difficulty: 1.30, defaultAidMin: 0, cutoffHours: 10.0 }
+        ]
+      }
+    };
+
+    /**
+     * 3. OLETUSVARUSTEET (Sääntöjen mukaiset pakolliset + sääolosuhdevarusteet + dropbag)
+     */
+    const DEFAULT_GEAR_ITEMS = [
+      { id: 'g1', name: 'Vedenpitävä kuoritakki (teipatut saumat & huppu)', weight: 240, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g2', name: 'Avaruuslakana (min. 130 × 200 cm)', weight: 55, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g3', name: 'Otsalamppu + varaparistot / vara-akku', weight: 145, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g4', name: 'Ladattu matkapuhelin + 112 Suomi -sovellus', weight: 195, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g5', name: 'Ensiapupakkaus (idealside, laastarit, rakkolaastarit)', weight: 95, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g6', name: 'Juomakapasiteetti min. 1.5 l (lötköpullot / rakko)', weight: 120, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g7', name: 'Pilli & oma taitettava muki huoltopisteille', weight: 35, location: 'vest', mandatory: true, weatherTag: 'all', packed: true },
+      { id: 'g8', name: 'Energiageelit, patukat & urheilujuomajauhe (1. osuus)', weight: 580, location: 'vest', mandatory: false, weatherTag: 'all', packed: false },
+      { id: 'g9', name: 'Merinovillainen pitkähihainen aluspaita (kuivapussi)', weight: 185, location: 'vest', mandatory: false, weatherTag: 'cold', packed: false },
+      { id: 'g10', name: 'Vedenpitävät kuorihanskat & pipo / tuubihuivi', weight: 90, location: 'vest', mandatory: false, weatherTag: 'cold', packed: false },
+      { id: 'g11', name: 'Suolatabletit / elektrolyyttikapselit + aurinkorasva', weight: 65, location: 'vest', mandatory: false, weatherTag: 'hot', packed: false },
+      { id: 'g12', name: 'Vaihtosukat (2 paria) & hiertymävoide (BodyGlide)', weight: 140, location: 'dropbag', mandatory: false, weatherTag: 'all', packed: false },
+      { id: 'g13', name: 'Täydennysenergiat & suolaiset eväät (2. puolisko)', weight: 650, location: 'dropbag', mandatory: false, weatherTag: 'all', packed: false },
+      { id: 'g14', name: 'Kuiva juoksupaita & varakengät (mutakelin varalle)', weight: 460, location: 'dropbag', mandatory: false, weatherTag: 'all', packed: false },
+      { id: 'g15', name: 'Lämpimät vaihtohanskat & kuiva merinokerrasto', weight: 260, location: 'dropbag', mandatory: false, weatherTag: 'cold', packed: false }
+    ];
+
+    /**
+     * SOVELLUKSEN TILA (STATE)
+     */
+    const STORAGE_KEY = 'nuts_karhunkierros_prep_v1';
+
+    let state = {
+      distance: 166,
+      activeTab: 'history',
+      yearFilter: 'all',
+      goalsByDist: {
+        166: { hours: 28, minutes: 30 },
+        83: { hours: 14, minutes: 15 },
+        55: { hours: 8, minutes: 15 },
+        34: { hours: 5, minutes: 10 }
+      },
+      pacingStrategy: 'even',
+      customAidTimes: {
+        166: [2, 4, 6, 18, 8, 7, 4, 0],
+        83: [3, 5, 3, 0],
+        55: [3, 2, 0],
+        34: [2, 0]
+      },
+      weatherScenario: 'normal',
+      gearItems: JSON.parse(JSON.stringify(DEFAULT_GEAR_ITEMS))
+    };
+
+    // Chart.js instanssit
+    let finishChartInstance = null;
+    let elevationChartInstance = null;
+
+    /**
+     * Lataa tallennettu tila localStoragesta
+     */
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = {
+            ...state,
+            ...parsed,
+            goalsByDist: { ...state.goalsByDist, ...(parsed.goalsByDist || {}) },
+            customAidTimes: { ...state.customAidTimes, ...(parsed.customAidTimes || {}) }
+          };
+        }
+      } catch (e) {
+        console.warn('LocalStorage-luku epäonnistui:', e);
+      }
+    }
+
+    /**
+     * Tallenna tila localStorageen
+     */
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('LocalStorage-tallennus epäonnistui:', e);
+      }
+    }
+
+    /**
+     * Apufunktiot ajan muotoiluun
+     */
+    function formatMinutesToHM(totalMinutes) {
+      const sign = totalMinutes < 0 ? '-' : '';
+      const absMin = Math.round(Math.abs(totalMinutes));
+      const h = Math.floor(absMin / 60);
+      const m = absMin % 60;
+      return `${sign}${h}h ${String(m).padStart(2, '0')}m`;
+    }
+
+    function formatMinutesToSignedHM(totalMinutes) {
+      const sign = totalMinutes >= 0 ? '+' : '-';
+      const absMin = Math.round(Math.abs(totalMinutes));
+      const h = Math.floor(absMin / 60);
+      const m = absMin % 60;
+      return `${sign}${h}h ${String(m).padStart(2, '0')}m`;
+    }
+
+    function formatPaceMinPerKm(paceMinutes) {
+      const mins = Math.floor(paceMinutes);
+      const secs = Math.round((paceMinutes - mins) * 60);
+      if (secs === 60) {
+        return `${mins + 1}:00 /km`;
+      }
+      return `${mins}:${String(secs).padStart(2, '0')} /km`;
+    }
+
+    function formatClockTime(startDay, startHour, startMinute, addedMinutes) {
+      const days = ['Pe', 'La', 'Su', 'Ma'];
+      let dayIdx = days.indexOf(startDay);
+      if (dayIdx === -1) dayIdx = 0;
+
+      const totalStartMins = startHour * 60 + startMinute + Math.round(addedMinutes);
+      const extraDays = Math.floor(totalStartMins / 1440);
+      const remMins = ((totalStartMins % 1440) + 1440) % 1440;
+      const hh = Math.floor(remMins / 60);
+      const mm = remMins % 60;
+      const finalDay = days[(dayIdx + extraDays) % days.length];
+
+      return `${finalDay} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderClass = type === 'success' ? 'border-emerald-500/60 text-emerald-300' : 'border-orange-500/60 text-orange-300';
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl bg-forest-900/95 backdrop-blur-md border ${borderClass} shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300`;
+      toast.innerHTML = `<span>${type === 'success' ? '✅' : 'ℹ️'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    /**
+     * GLOBAALI UI-PÄIVITYS (Matka & Välilehdet)
+     */
+    function updateGlobalUI() {
+      // Päivitä matkapainikkeet
+      document.querySelectorAll('.dist-btn').forEach(btn => {
+        const d = Number(btn.dataset.dist);
+        if (d === state.distance) {
+          btn.className = 'dist-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-orange-500 text-forest-950 shadow-md shadow-orange-500/25';
+        } else {
+          btn.className = 'dist-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-300 hover:text-white hover:bg-forest-800';
+        }
+      });
+
+      // Päivitä välilehtipainikkeet
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const t = btn.dataset.tab;
+        if (t === state.activeTab) {
+          btn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all cursor-pointer bg-forest-800 text-orange-400 border border-orange-500/40 shadow-sm';
+        } else {
+          btn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-forest-900';
+        }
+      });
+
+      // Näytä aktiivinen paneeli
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${state.activeTab}`);
+      });
+
+      // Päivitä matkatekstit
+      document.querySelectorAll('.current-dist-label').forEach(el => {
+        el.textContent = `${state.distance} km`;
+      });
+
+      // Päivitä tavoiteaika-kentät
+      const goal = state.goalsByDist[state.distance];
+      document.getElementById('goal-hours').value = goal.hours;
+      document.getElementById('goal-minutes').value = goal.minutes;
+
+      renderHistorySection();
+      renderPacingSection();
+      renderGearSection();
+    }
+
+    /**
+     * ===================================================================
+     * OSIO 1: TULOSHISTORIA & TAVOITEAIKA -LASKENTA JA PIIRTO
+     * ===================================================================
+     */
+    function getAggregatedHistory(dist, yearFilter) {
+      const distObj = HISTORICAL_DATA[dist];
+      const yearsList = yearFilter === 'all' ? Object.keys(distObj.years) : [yearFilter];
+      
+      let totalFinishers = 0;
+      let weightedDnf = 0;
+      let fastest = Infinity;
+      let q25Sum = 0;
+      let medianSum = 0;
+      const combinedBins = new Array(distObj.binLabels.length).fill(0);
+
+      yearsList.forEach(y => {
+        const yd = distObj.years[y];
+        totalFinishers += yd.finishers;
+        weightedDnf += yd.dnf * yd.finishers;
+        if (yd.fastest < fastest) fastest = yd.fastest;
+        q25Sum += yd.q25;
+        medianSum += yd.median;
+        yd.bins.forEach((count, idx) => {
+          combinedBins[idx] += count;
+        });
+      });
+
+      const countYears = yearsList.length;
+      return {
+        maxHours: distObj.maxHours,
+        binLabels: distObj.binLabels,
+        binEdges: distObj.binEdges,
+        totalFinishers,
+        avgFinishers: Math.round(totalFinishers / countYears),
+        dnfRate: (weightedDnf / totalFinishers).toFixed(1),
+        fastest,
+        q25: Math.round(q25Sum / countYears),
+        median: Math.round(medianSum / countYears),
+        bins: combinedBins
+      };
+    }
+
+    function renderHistorySection() {
+      const agg = getAggregatedHistory(state.distance, state.yearFilter);
+      const goal = state.goalsByDist[state.distance];
+      const goalTotalMinutes = goal.hours * 60 + goal.minutes;
+      const goalHoursFloat = goalTotalMinutes / 60;
+      const maxMinutes = agg.maxHours * 60;
+
+      // Sääkuvauskortti
+      const weatherNotes = {
+        all: '🏔️ Yhdistetty 5 vuoden otos (2022–2026) tasaa kelivaihtelut ja antaa luotettavan yleiskuvan.',
+        '2026': '☀️ 2026: Kuiva polku ja +9 °C viileä sää tuottivat kaikkien aikojen nopeimmat ajat.',
+        '2025': '🌥️ 2025: Peruskuusamolainen +10 °C juoksusää, paikoin kosteita pitkospuita.',
+        '2024': '🔥 2024: Poikkeuksellinen +23 °C helle nosti keskeytysprosenttia etenkin pitkillä matkoilla.',
+        '2023': '🌧️ 2023: Sateinen viikko teki poluista mutaisia ja hidasti etenemistä noin 4–6 %.',
+        '2022': '❄️ 2022: Vaaroilla oli vielä lumisohjoa ja yöllä pakkasta (-1 °C), mikä vaati tarkkaa varustautumista.'
+      };
+      document.getElementById('selected-weather-note').innerHTML = `<span>${weatherNotes[state.yearFilter]}</span>`;
+
+      // Laske sijoitusprosentti (interpoloitu jakaumasta)
+      let runnersFaster = 0;
+      for (let i = 0; i < agg.bins.length; i++) {
+        const startH = agg.binEdges[i];
+        const endH = agg.binEdges[i + 1];
+        const binCount = agg.bins[i];
+        if (goalHoursFloat >= endH) {
+          runnersFaster += binCount;
+        } else if (goalHoursFloat > startH) {
+          const ratio = (goalHoursFloat - startH) / (endH - startH);
+          runnersFaster += binCount * ratio;
+        }
+      }
+      let percentile = Math.round((runnersFaster / agg.totalFinishers) * 100);
+      percentile = Math.max(1, Math.min(99, percentile));
+
+      document.getElementById('kpi-percentile').textContent = `Top ${percentile} %`;
+      document.getElementById('kpi-percentile-sub').textContent = goalTotalMinutes <= agg.fastest
+        ? 'Reittiennätysvauhtia!'
+        : `Nopeampi kuin ${100 - percentile} % maaliintulijoista`;
+
+      // Ero mediaaniin
+      const diffMedian = goalTotalMinutes - agg.median;
+      const diffEl = document.getElementById('kpi-median-diff');
+      diffEl.textContent = formatMinutesToSignedHM(diffMedian);
+      diffEl.className = `text-2xl sm:text-3xl font-extrabold mt-1.5 ${diffMedian <= 0 ? 'text-cyan-400' : 'text-amber-400'}`;
+      document.getElementById('kpi-median-val').textContent = `Mediaaniaika: ${formatMinutesToHM(agg.median)}`;
+
+      // Marginaali aikarajaan
+      const cutoffMargin = maxMinutes - goalTotalMinutes;
+      const marginEl = document.getElementById('kpi-cutoff-margin');
+      marginEl.textContent = formatMinutesToSignedHM(cutoffMargin);
+      if (cutoffMargin >= 120) {
+        marginEl.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1.5';
+      } else if (cutoffMargin >= 0) {
+        marginEl.className = 'text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1.5';
+      } else {
+        marginEl.className = 'text-2xl sm:text-3xl font-extrabold text-rose-500 mt-1.5';
+      }
+      document.getElementById('kpi-cutoff-limit').textContent = `Maksimiaika: ${agg.maxHours}h 00m`;
+
+      // DNF
+      document.getElementById('kpi-dnf-rate').textContent = `${agg.dnfRate} %`;
+      document.getElementById('kpi-finishers-count').textContent = state.yearFilter === 'all'
+        ? `Maaliintulijoita keskimäärin: ${agg.avgFinishers} / v`
+        : `Maaliintulijoita vuonna ${state.yearFilter}: ${agg.totalFinishers} hlö`;
+
+      // Piirrä tai päivitä Chart.js-kaavio
+      renderFinishTimeChart(agg, goalHoursFloat);
+
+      // Täytä vuositaulukko
+      const tbody = document.getElementById('yearly-stats-tbody');
+      const distYears = HISTORICAL_DATA[state.distance].years;
+      const sortedYears = Object.keys(distYears).sort((a, b) => b - a);
+      
+      tbody.innerHTML = sortedYears.map(yr => {
+        const row = distYears[yr];
+        const isSelected = state.yearFilter === yr;
+        const badgeStyles = {
+          emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+          amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+        };
+        return `
+          <tr class="${isSelected ? 'bg-orange-500/10' : 'hover:bg-forest-800/40'} transition">
+            <td class="py-3.5 px-4 font-extrabold text-white">${yr}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeStyles[row.badgeColor]}">
+                ${row.weather}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-right font-semibold text-slate-200">${row.finishers}</td>
+            <td class="py-3.5 px-4 text-right font-semibold ${row.dnf > 25 ? 'text-amber-400' : 'text-slate-300'}">${row.dnf.toFixed(1)} %</td>
+            <td class="py-3.5 px-4 text-right font-mono text-xs sm:text-sm text-emerald-400 font-bold">${formatMinutesToHM(row.fastest)}</td>
+            <td class="py-3.5 px-4 text-right font-mono text-xs sm:text-sm text-cyan-400 font-semibold">${formatMinutesToHM(row.q25)}</td>
+            <td class="py-3.5 px-4 text-right font-mono text-xs sm:text-sm text-white font-bold">${formatMinutesToHM(row.median)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderFinishTimeChart(agg, goalHoursFloat) {
+      const ctx = document.getElementById('finishTimeChart').getContext('2d');
+      
+      // Laske pystyviivan sijainti suhteessa pylväsindekseihin
+      let markerIndex = 0;
+      const edges = agg.binEdges;
+      if (goalHoursFloat <= edges[0]) {
+        markerIndex = 0;
+      } else if (goalHoursFloat >= edges[edges.length - 1]) {
+        markerIndex = edges.length - 2;
+      } else {
+        for (let i = 0; i < edges.length - 1; i++) {
+          if (goalHoursFloat >= edges[i] && goalHoursFloat <= edges[i + 1]) {
+            markerIndex = i + (goalHoursFloat - edges[i]) / (edges[i + 1] - edges[i]) - 0.5;
+            break;
+          }
+        }
+      }
+
+      const barColors = agg.binEdges.slice(0, -1).map((startH, idx) => {
+        const endH = agg.binEdges[idx + 1];
+        return (goalHoursFloat >= startH && goalHoursFloat < endH)
+          ? 'rgba(249, 115, 22, 0.85)'
+          : 'rgba(56, 189, 248, 0.55)';
+      });
+
+      if (finishChartInstance) {
+        finishChartInstance.destroy();
+      }
+
+      finishChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: agg.binLabels,
+          datasets: [{
+            label: 'Maaliintulijat (hlö)',
+            data: agg.bins,
+            backgroundColor: barColors,
+            borderColor: 'rgba(56, 189, 248, 0.9)',
+            borderWidth: 1,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0b1311',
+              borderColor: '#223832',
+              borderWidth: 1,
+              titleColor: '#f8fafc',
+              bodyColor: '#38bdf8',
+              padding: 10
+            },
+            annotation: {
+              annotations: {
+                goalLine: {
+                  type: 'line',
+                  xMin: markerIndex,
+                  xMax: markerIndex,
+                  borderColor: '#f97316',
+                  borderWidth: 3,
+                  borderDash: [6, 4],
+                  label: {
+                    display: true,
+                    content: `Tavoite: ${formatMinutesToHM(goalHoursFloat * 60)}`,
+                    position: 'start',
+                    backgroundColor: '#f97316',
+                    color: '#0b1311',
+                    font: { weight: 'bold', size: 11 },
+                    padding: 5,
+                    borderRadius: 6
+                  }
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(34, 56, 50, 0.35)' },
+              ticks: { color: '#94a3b8', font: { size: 11, weight: '600' } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(34, 56, 50, 0.35)' },
+              ticks: { color: '#94a3b8', font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * ===================================================================
+     * OSIO 2: VAUHDINJAKO & REITTIPROFIILI (PACING & CUT-OFF)
+     * ===================================================================
+     */
+    function calculatePacingPlan() {
+      const route = ROUTE_DATA[state.distance];
+      const goal = state.goalsByDist[state.distance];
+      const goalTotalMinutes = goal.hours * 60 + goal.minutes;
+      const aidTimes = state.customAidTimes[state.distance] || route.checkpoints.map(c => c.defaultAidMin);
+
+      const totalAidMinutes = aidTimes.reduce((acc, v) => acc + Number(v || 0), 0);
+      const netRunningMinutes = Math.max(state.distance * 3, goalTotalMinutes - totalAidMinutes);
+
+      // Laske strategian vaikutus osuuskertoimiin
+      const n = route.checkpoints.length;
+      const weightedDistances = route.checkpoints.map((cp, idx) => {
+        const progress = n > 1 ? idx / (n - 1) : 0.5; // 0 -> 1
+        let strategyFactor = 1.0;
+        if (state.pacingStrategy === 'negative') {
+          // Alku +4 % hitaampi, loppu -4 % nopeampi
+          strategyFactor = 1.04 - 0.08 * progress;
+        } else if (state.pacingStrategy === 'positive') {
+          // Alku -5 % nopeampi, loppu +6 % hyytymisvara
+          strategyFactor = 0.95 + 0.11 * progress;
+        }
+        return cp.segDist * cp.difficulty * strategyFactor;
+      });
+
+      const totalWeightedDist = weightedDistances.reduce((a, b) => a + b, 0);
+      const baseUnitMinutes = netRunningMinutes / totalWeightedDist;
+
+      let cumulativeMinutes = 0;
+      const calculatedSplits = route.checkpoints.map((cp, idx) => {
+        const segRunMinutes = weightedDistances[idx] * baseUnitMinutes;
+        const segPace = segRunMinutes / cp.segDist;
+        const aidMin = Number(aidTimes[idx] || 0);
+
+        const arrivalMinutes = cumulativeMinutes + segRunMinutes;
+        const departureMinutes = arrivalMinutes + aidMin;
+        cumulativeMinutes = departureMinutes;
+
+        const cutoffMinutes = cp.cutoffHours * 60;
+        const marginMinutes = cutoffMinutes - arrivalMinutes;
+
+        return {
+          ...cp,
+          index: idx,
+          segRunMinutes,
+          segPace,
+          aidMin,
+          arrivalMinutes,
+          departureMinutes,
+          arrivalClock: formatClockTime(route.startDay, route.startHour, route.startMinute, arrivalMinutes),
+          cutoffClock: formatClockTime(route.startDay, route.startHour, route.startMinute, cutoffMinutes),
+          marginMinutes
+        };
+      });
+
+      return {
+        route,
+        goalTotalMinutes,
+        totalAidMinutes,
+        avgPace: goalTotalMinutes / state.distance,
+        splits: calculatedSplits
+      };
+    }
+
+    function renderPacingSection() {
+      const plan = calculatePacingPlan();
+
+      // Päivitä strategiapainikkeet
+      document.querySelectorAll('.strategy-btn').forEach(btn => {
+        const active = btn.dataset.strategy === state.pacingStrategy;
+        btn.className = active
+          ? 'strategy-btn p-3.5 rounded-xl border text-left transition cursor-pointer bg-orange-500/15 border-orange-500 text-white shadow-sm'
+          : 'strategy-btn p-3.5 rounded-xl border text-left transition cursor-pointer bg-forest-950/80 border-forest-800 text-slate-400 hover:text-slate-200 hover:border-forest-600';
+      });
+
+      document.getElementById('pacing-goal-display').textContent = formatMinutesToHM(plan.goalTotalMinutes);
+      document.getElementById('route-start-time').textContent = `${plan.route.startDay} ${String(plan.route.startHour).padStart(2, '0')}:00`;
+      document.getElementById('route-total-gain').textContent = `+${plan.route.totalGain.toLocaleString('fi-FI')} m`;
+      document.getElementById('route-avg-pace').textContent = formatPaceMinPerKm(plan.avgPace);
+      document.getElementById('total-aid-time-badge').textContent = `Huoltopysähdykset yhteensä: ${plan.totalAidMinutes} min`;
+
+      // Täytä huoltopistetaulukko
+      const tbody = document.getElementById('splits-tbody');
+      tbody.innerHTML = plan.splits.map(sp => {
+        let marginBadgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        if (sp.marginMinutes < 0) {
+          marginBadgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+        } else if (sp.marginMinutes < 45) {
+          marginBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+        }
+
+        const isLast = sp.index === plan.splits.length - 1;
+
+        return `
+          <tr class="hover:bg-forest-800/40 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-white">${sp.name}</div>
+              <div class="text-[11px] text-slate-400">Osuus ${sp.index + 1}: +${sp.segDist} km</div>
+            </td>
+            <td class="py-3.5 px-3 text-right font-mono font-bold text-slate-200">${sp.km} km</td>
+            <td class="py-3.5 px-3 text-right font-mono text-xs text-amber-400">+${sp.segGain} m</td>
+            <td class="py-3.5 px-3 text-xs text-slate-300 max-w-[200px]">${sp.terrain}</td>
+            <td class="py-3.5 px-3 text-right font-mono font-semibold text-cyan-400">${formatPaceMinPerKm(sp.segPace)}</td>
+            <td class="py-3.5 px-3 text-center">
+              ${isLast
+                ? '<span class="text-xs text-slate-500">Maali</span>'
+                : `<input type="number" min="0" max="120" value="${sp.aidMin}" data-aid-idx="${sp.index}" class="aid-time-input w-16 px-2 py-1 bg-forest-950 border border-forest-700 focus:border-orange-500 rounded-lg text-center text-xs font-bold text-white outline-none" />`
+              }
+            </td>
+            <td class="py-3.5 px-3 text-right font-mono font-bold text-white">${sp.arrivalClock}</td>
+            <td class="py-3.5 px-3 text-right font-mono text-xs text-slate-400">${sp.cutoffClock}</td>
+            <td class="py-3.5 px-4 text-right">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${marginBadgeClass}">
+                ${formatMinutesToSignedHM(sp.marginMinutes)}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Lisää tapahtumankuuntelijat huoltoajoille
+      document.querySelectorAll('.aid-time-input').forEach(input => {
+        input.addEventListener('change', (e) => {
+          const idx = Number(e.target.dataset.aidIdx);
+          const val = Math.max(0, Math.min(180, Number(e.target.value) || 0));
+          state.customAidTimes[state.distance][idx] = val;
+          saveState();
+          renderPacingSection();
+        });
+      });
+
+      // Piirrä korkeusprofiilikaavio
+      renderElevationChart(plan);
+    }
+
+    function renderElevationChart(plan) {
+      const ctx = document.getElementById('elevationChart').getContext('2d');
+      const profile = plan.route.elevationProfile;
+
+      // Yhdistä huoltopisteiden arvioidut saapumisajat profiilipisteisiin
+      const pointRadii = profile.map(pt => {
+        const isCp = plan.splits.some(s => s.km === pt.km) || pt.km === 0;
+        return isCp ? 6 : 2.5;
+      });
+
+      const pointColors = profile.map(pt => {
+        const isCp = plan.splits.some(s => s.km === pt.km) || pt.km === 0;
+        return isCp ? '#f97316' : '#38bdf8';
+      });
+
+      if (elevationChartInstance) {
+        elevationChartInstance.destroy();
+      }
+
+      elevationChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: profile.map(p => `${p.km} km`),
+          datasets: [{
+            label: 'Korkeus merenpinnasta (m)',
+            data: profile.map(p => p.alt),
+            borderColor: '#38bdf8',
+            borderWidth: 2.5,
+            backgroundColor: 'rgba(56, 189, 248, 0.14)',
+            fill: true,
+            tension: 0.32,
+            pointRadius: pointRadii,
+            pointHoverRadius: 8,
+            pointBackgroundColor: pointColors,
+            pointBorderColor: '#0b1311',
+            pointBorderWidth: 1.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0b1311',
+              borderColor: '#223832',
+              borderWidth: 1,
+              titleColor: '#f97316',
+              bodyColor: '#f1f5f9',
+              padding: 10,
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0].dataIndex;
+                  const pt = profile[idx];
+                  return `${pt.label} (${pt.km} km)`;
+                },
+                label: (item) => {
+                  const idx = item.dataIndex;
+                  const pt = profile[idx];
+                  const lines = [`Korkeus: ${pt.alt} m mpy.`];
+                  if (pt.km === 0) {
+                    lines.push(`Lähtö: ${plan.route.startDay} ${String(plan.route.startHour).padStart(2, '0')}:00`);
+                  } else {
+                    const matchedCp = plan.splits.find(s => s.km === pt.km);
+                    if (matchedCp) {
+                      lines.push(`Arvioitu saapuminen: ${matchedCp.arrivalClock}`);
+                      lines.push(`Marginaali rajaan: ${formatMinutesToSignedHM(matchedCp.marginMinutes)}`);
+                    }
+                  }
+                  return lines;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(34, 56, 50, 0.35)' },
+              ticks: { color: '#94a3b8', font: { size: 11 } }
+            },
+            y: {
+              min: 120,
+              max: 520,
+              grid: { color: 'rgba(34, 56, 50, 0.35)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 11 },
+                callback: (v) => `${v} m`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * CSV-vienti ja leikepöydälle kopiointi
+     */
+    function exportPlanToCSV() {
+      const plan = calculatePacingPlan();
+      const headers = ['Huoltopiste', 'Matka (km)', 'Osuus (km)', 'Nousu (m)', 'Maastotyyppi', 'Osuusvauhti', 'Huoltoaika (min)', 'Arvioitu saapuminen', 'Virallinen sulkemisaika', 'Marginaali'];
+      const rows = plan.splits.map(sp => [
+        `"${sp.name}"`,
+        sp.km,
+        sp.segDist,
+        sp.segGain,
+        `"${sp.terrain}"`,
+        `"${formatPaceMinPerKm(sp.segPace)}"`,
+        sp.aidMin,
+        `"${sp.arrivalClock}"`,
+        `"${sp.cutoffClock}"`,
+        `"${formatMinutesToSignedHM(sp.marginMinutes)}"`
+      ]);
+
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `NUTS_Karhunkierros_${state.distance}km_vauhdinjako.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`CSV-suunnitelma (${state.distance} km) ladattu!`);
+    }
+
+    function copyPlanToClipboard() {
+      const plan = calculatePacingPlan();
+      const lines = [
+        `NUTS KARHUNKIERROS ${state.distance} KM – VAUHDINJAKOSUUNNITELMA`,
+        `Tavoiteaika: ${formatMinutesToHM(plan.goalTotalMinutes)} | Keskivauhti: ${formatPaceMinPerKm(plan.avgPace)}`,
+        `-----------------------------------------------------------------`
+      ];
+      plan.splits.forEach(sp => {
+        lines.push(`${sp.km} km ${sp.name}: saapuminen ${sp.arrivalClock} (${formatPaceMinPerKm(sp.segPace)}, marginaali ${formatMinutesToSignedHM(sp.marginMinutes)})`);
+      });
+
+      const textArea = document.createElement('textarea');
+      textArea.value = lines.join('\n');
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Vauhdinjakosuunnitelma kopioitu leikepöydälle!');
+      } catch (err) {
+        showToast('Kopiointi epäonnistui selaimen rajoitusten vuoksi.', 'info');
+      }
+      document.body.removeChild(textArea);
+    }
+
+    /**
+     * ===================================================================
+     * OSIO 3: VARUSTEET & DROPBAG-SUUNNITTELU
+     * ===================================================================
+     */
+    function renderGearSection() {
+      // Sääskenaariopainikkeet
+      document.querySelectorAll('.weather-btn').forEach(btn => {
+        const active = btn.dataset.weather === state.weatherScenario;
+        btn.className = active
+          ? 'weather-btn p-3 rounded-xl border text-left transition cursor-pointer bg-cyan-500/15 border-cyan-400 text-white shadow-sm'
+          : 'weather-btn p-3 rounded-xl border text-left transition cursor-pointer bg-forest-950/80 border-forest-800 text-slate-400 hover:text-slate-200 hover:border-forest-600';
+      });
+
+      // Päivitä dropbag-otsikko valitun matkan mukaan
+      const dropbagLabel = state.distance === 166
+        ? 'Dropbag (Hautajärvi 83 km)'
+        : 'Maalikassi (Ruka Maali)';
+      document.getElementById('dropbag-title-label').textContent = dropbagLabel;
+      document.getElementById('dropbag-column-header').textContent = dropbagLabel;
+
+      const vestItems = state.gearItems.filter(i => i.location === 'vest');
+      const dropbagItems = state.gearItems.filter(i => i.location === 'dropbag');
+
+      // Painolaskelmat
+      const vestWeightG = vestItems.reduce((sum, i) => sum + Number(i.weight || 0), 0);
+      const dropbagWeightG = dropbagItems.reduce((sum, i) => sum + Number(i.weight || 0), 0);
+
+      const vestPacked = vestItems.filter(i => i.packed).length;
+      const dropbagPacked = dropbagItems.filter(i => i.packed).length;
+
+      document.getElementById('vest-total-weight').textContent = `${(vestWeightG / 1000).toFixed(2)} kg`;
+      document.getElementById('vest-packed-count').textContent = `${vestPacked}/${vestItems.length} pakattu`;
+      document.getElementById('vest-progress-bar').style.width = vestItems.length
+        ? `${Math.round((vestPacked / vestItems.length) * 100)}%`
+        : '0%';
+
+      document.getElementById('dropbag-total-weight').textContent = `${(dropbagWeightG / 1000).toFixed(2)} kg`;
+      document.getElementById('dropbag-packed-count').textContent = `${dropbagPacked}/${dropbagItems.length} pakattu`;
+      document.getElementById('dropbag-progress-bar').style.width = dropbagItems.length
+        ? `${Math.round((dropbagPacked / dropbagItems.length) * 100)}%`
+        : '0%';
+
+      renderGearListColumn('vest-gear-list', vestItems);
+      renderGearListColumn('dropbag-gear-list', dropbagItems);
+    }
+
+    function renderGearListColumn(containerId, items) {
+      const container = document.getElementById(containerId);
+      if (!items.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">Ei varusteita tässä osiossa.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const isWeatherRecommended = item.weatherTag !== 'all' && item.weatherTag === state.weatherScenario;
+        const rowHighlight = isWeatherRecommended ? 'bg-cyan-500/10' : '';
+        const targetLocLabel = item.location === 'vest' ? 'Siirrä Dropbagiin' : 'Siirrä Liiviin';
+
+        return `
+          <div class="p-3.5 sm:px-4 flex items-center justify-between gap-3 ${rowHighlight} hover:bg-forest-800/40 transition">
+            <label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
+              <input type="checkbox" data-gear-id="${item.id}" ${item.packed ? 'checked' : ''} class="gear-check mt-1 w-4 h-4 rounded accent-orange-500 cursor-pointer shrink-0" />
+              <div class="min-w-0">
+                <div class="text-sm font-semibold ${item.packed ? 'line-through text-slate-500' : 'text-slate-100'} break-words">
+                  ${item.name}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  ${item.mandatory
+                    ? '<span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">Pakollinen</span>'
+                    : '<span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-forest-800 text-slate-400">Suositus</span>'
+                  }
+                  ${isWeatherRecommended
+                    ? '<span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">Kelisuositus!</span>'
+                    : ''
+                  }
+                  <span class="text-xs font-mono text-slate-400">${item.weight} g</span>
+                </div>
+              </div>
+            </label>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button data-move-id="${item.id}" title="${targetLocLabel}" class="gear-move-btn px-2 py-1 rounded-lg bg-forest-950 hover:bg-forest-800 border border-forest-700 text-[11px] font-semibold text-slate-300 transition cursor-pointer">
+                ⇄
+              </button>
+              <button data-del-id="${item.id}" title="Poista varuste" class="gear-del-btn px-2 py-1 rounded-lg bg-forest-950 hover:bg-rose-950/70 border border-forest-700 hover:border-rose-500/40 text-[11px] font-semibold text-slate-400 hover:text-rose-400 transition cursor-pointer">
+                ✕
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Kuuntelijat varustelistalle
+      container.querySelectorAll('.gear-check').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const item = state.gearItems.find(g => g.id === e.target.dataset.gearId);
+          if (item) {
+            item.packed = e.target.checked;
+            saveState();
+            renderGearSection();
+          }
+        });
+      });
+
+      container.querySelectorAll('.gear-move-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const item = state.gearItems.find(g => g.id === e.currentTarget.dataset.moveId);
+          if (item) {
+            item.location = item.location === 'vest' ? 'dropbag' : 'vest';
+            saveState();
+            renderGearSection();
+          }
+        });
+      });
+
+      container.querySelectorAll('.gear-del-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.delId;
+          state.gearItems = state.gearItems.filter(g => g.id !== id);
+          saveState();
+          renderGearSection();
+        });
+      });
+    }
+
+    /**
+     * TAPAHTUMAKUUNTELIJOIDEN ALUSTUS
+     */
+    function initEventListeners() {
+      // Matkanvalitsin
+      document.querySelectorAll('.dist-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.distance = Number(btn.dataset.dist);
+          saveState();
+          updateGlobalUI();
+        });
+      });
+
+      // Välilehdet
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          updateGlobalUI();
+        });
+      });
+
+      // Tavoiteaika-syötteet
+      const handleGoalInput = () => {
+        const h = Math.max(1, Math.min(60, Number(document.getElementById('goal-hours').value) || 1));
+        const m = Math.max(0, Math.min(59, Number(document.getElementById('goal-minutes').value) || 0));
+        state.goalsByDist[state.distance] = { hours: h, minutes: m };
+        saveState();
+        renderHistorySection();
+        renderPacingSection();
+      };
+      document.getElementById('goal-hours').addEventListener('input', handleGoalInput);
+      document.getElementById('goal-minutes').addEventListener('input', handleGoalInput);
+
+      // Mediaanipainike & tavoitepikavalinnat
+      document.getElementById('btn-set-median').addEventListener('click', () => {
+        const agg = getAggregatedHistory(state.distance, state.yearFilter);
+        state.goalsByDist[state.distance] = {
+          hours: Math.floor(agg.median / 60),
+          minutes: agg.median % 60
+        };
+        saveState();
+        updateGlobalUI();
+      });
+
+      document.querySelectorAll('.goal-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const agg = getAggregatedHistory(state.distance, state.yearFilter);
+          let targetMins = agg.median;
+          if (btn.dataset.preset === 'fast') {
+            targetMins = Math.round(agg.fastest + (agg.q25 - agg.fastest) * 0.35);
+          } else if (btn.dataset.preset === 'q25') {
+            targetMins = agg.q25;
+          } else if (btn.dataset.preset === 'safe') {
+            targetMins = (agg.maxHours - 2) * 60;
+          }
+          state.goalsByDist[state.distance] = {
+            hours: Math.floor(targetMins / 60),
+            minutes: targetMins % 60
+          };
+          saveState();
+          updateGlobalUI();
+        });
+      });
+
+      // Vuosisuodatin
+      document.getElementById('year-filter').addEventListener('change', (e) => {
+        state.yearFilter = e.target.value;
+        saveState();
+        renderHistorySection();
+      });
+
+      // Vauhdinjakostrategia
+      document.querySelectorAll('.strategy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pacingStrategy = btn.dataset.strategy;
+          saveState();
+          renderPacingSection();
+        });
+      });
+
+      // CSV & Kopiointi
+      document.getElementById('btn-export-csv').addEventListener('click', exportPlanToCSV);
+      document.getElementById('btn-copy-plan').addEventListener('click', copyPlanToClipboard);
+
+      // Sääskenaario
+      document.querySelectorAll('.weather-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.weatherScenario = btn.dataset.weather;
+          saveState();
+          renderGearSection();
+        });
+      });
+
+      // Uuden varusteen lisäys
+      document.getElementById('add-gear-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('new-gear-name');
+        const weightEl = document.getElementById('new-gear-weight');
+        const locEl = document.getElementById('new-gear-location');
+        const reqEl = document.getElementById('new-gear-req');
+
+        const name = nameEl.value.trim();
+        const weight = Number(weightEl.value);
+        if (!name || weight <= 0) return;
+
+        state.gearItems.unshift({
+          id: 'custom_' + Date.now(),
+          name,
+          weight,
+          location: locEl.value,
+          mandatory: reqEl.value === 'mandatory',
+          weatherTag: 'all',
+          packed: false
+        });
+
+        nameEl.value = '';
+        weightEl.value = '';
+        saveState();
+        renderGearSection();
+        showToast(`"${name}" lisätty varustelistaan.`);
+      });
+
+      // Varustelistan palautus
+      document.getElementById('btn-reset-gear').addEventListener('click', () => {
+        state.gearItems = JSON.parse(JSON.stringify(DEFAULT_GEAR_ITEMS));
+        saveState();
+        renderGearSection();
+        showToast('Varustelista palautettu oletusarvoihin.', 'info');
+      });
+    }
+
+    // Käynnistä sovellus kun DOM on valmis
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      document.getElementById('year-filter').value = state.yearFilter;
+      initEventListeners();
+      updateGlobalUI();
+    });
+  </script>
+</body>
+</html>
+```
